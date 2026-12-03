@@ -33,6 +33,7 @@ import com.oulu.app.ui.SettingsScreen
 import com.oulu.app.ui.SignInScreen
 import com.oulu.core.selection.LookupThrottle
 import com.oulu.core.storage.SettingsStore
+import com.oulu.core.util.Log
 import dev.nucleusframework.application.nucleusApplication
 import dev.nucleusframework.window.material.MaterialDecoratedWindow
 import dev.nucleusframework.window.TitleBarLayoutPolicy
@@ -57,6 +58,11 @@ private fun appDataDir(): Path {
 }
 
 fun main(args: Array<String>) = nucleusApplication(args) {
+    // The log has to exist before anything else runs: a native image has no
+    // console, so this file is the only way to see what happened.
+    val logDir = appDataDir()
+    Log.init(logDir.resolve("oulu.log"), debug = true)
+    Log.info("App", "composition entered, java=${System.getProperty("java.vm.name")}")
     val store = remember { SettingsStore(appDataDir().resolve("settings.json")) }
     val scope = rememberCoroutineScope()
     val state = remember { AppState(store, scope, appDataDir()) }
@@ -140,6 +146,7 @@ fun main(args: Array<String>) = nucleusApplication(args) {
         // The chrome itself — and with it the drag region — comes from
         // MaterialTitleBar, which window content has to place explicitly.
         // Without it the window has a resize frame but no way to be moved.
+        Log.info("Window", "requesting main window visible=$windowVisible")
         MaterialDecoratedWindow(
             onCloseRequest = {
                 // Hide instead of exit so the hooks survive.
@@ -160,6 +167,7 @@ fun main(args: Array<String>) = nucleusApplication(args) {
                 onQuit = { exitApplication() },
             )
 
+            Log.info("Window", "content composed")
             Column(Modifier.fillMaxSize()) {
                 // The title bar doubles as the app's header row: a separate
                 // TopBar underneath it wasted a whole band of vertical space
@@ -263,9 +271,11 @@ private suspend fun captureSelection(state: AppState, announceFailure: Boolean) 
     // GetCursorPos instead of MouseInfo: the latter drags in AWT's native layer,
     // which native-image cannot build.
     val at = CursorPosition.current()
+    Log.info("Capture", "selection requested at $at")
     val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         SelectionSource.read()
     }
+    Log.info("Capture", "result text=${result.text?.take(40)} diagnostic=${result.diagnostic}")
     state.onSelectionCaptured(result.text, at)
     // Automatic capture fires on every drag, so a miss is the normal case:
     // most drags land on empty space or in a control without a text pattern.

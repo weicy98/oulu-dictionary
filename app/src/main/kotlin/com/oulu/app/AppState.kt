@@ -195,8 +195,7 @@ class AppState(
                 // Log the raw failure as well: the friendly text hides the
                 // cause, which made a silent login failure impossible to
                 // diagnose from the outside.
-                System.err.println("[oulu] connect failed: $e")
-                e.printStackTrace()
+                com.oulu.core.util.Log.error("Connect", "login failed", e)
                 session = SessionState.Failed(e.friendlyMessage())
             }
         }
@@ -291,9 +290,11 @@ class AppState(
         lastSelection = term
         if (term == null) {
             // Most clicks select nothing; staying quiet keeps this invisible.
+            com.oulu.core.util.Log.debug("Popup", "no usable selection, popup hidden")
             popup = null
             return
         }
+        com.oulu.core.util.Log.info("Popup", "showing for term=$term at=$at")
         popup = LookupPopup(term = term, position = at)
         translation = TranslationState.Idle
         if (settings.autoTranslate && settings.showTranslation && isSingleWord(term)) {
@@ -337,6 +338,10 @@ class AppState(
      */
     fun dismissPopupUnlessPressInside(point: java.awt.Point?) {
         val bounds = popup?.boundsOnScreen
+        com.oulu.core.util.Log.debug(
+            "Popup",
+            "press at $point, popup bounds=$bounds inside=${bounds != null && point != null && bounds.contains(point)}",
+        )
         if (bounds != null && point != null && bounds.contains(point)) return
         popup = null
         translation = TranslationState.Idle

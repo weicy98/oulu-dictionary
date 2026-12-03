@@ -1,9 +1,12 @@
-val SKIKO_VERSION = "0.150.1"
+val SKIKO_VERSION = "0.156.1"
 
 plugins {
     kotlin("jvm")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.compose")
+    // Provides the packaging DSL and packageGraalvmNative, which merges the
+    // five reachability-metadata sources instead of hand-written JSON.
+    id("dev.nucleusframework")
 }
 
 java {
@@ -22,24 +25,22 @@ dependencies {
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
 
-    implementation("dev.nucleusframework:nucleus.nucleus-application:2.5.18")
-    implementation("dev.nucleusframework:nucleus.decorated-window-tao:2.5.18")
-    // Provides MaterialTitleBar: window chrome, the drag region and the
-    // native minimise/maximise/close buttons. Without this module
-    // DecoratedWindow opens an undecorated frame that cannot be moved.
-    implementation("dev.nucleusframework:nucleus.decorated-window-material3:2.5.18")
-    implementation("dev.nucleusframework:nucleus.global-hotkey:2.5.18")
-    implementation("dev.nucleusframework:nucleus.autolaunch:2.5.18")
+    implementation("dev.nucleusframework:nucleus.nucleus-application:3.0.1")
+    // window-runtime is the renamed decorated-window-tao: the no-AWT Tao
+    // backend. window-material3 renamed from decorated-window-material3 and
+    // keeps the same class path, so call sites do not change.
+    implementation("dev.nucleusframework:nucleus.window-runtime:3.0.1")
+    implementation("dev.nucleusframework:nucleus.window-material3:3.0.1")
+    implementation("dev.nucleusframework:nucleus.global-hotkey:3.0.1")
+    implementation("dev.nucleusframework:nucleus.autolaunch:3.0.1")
+    // Official tray module, replacing the third-party composenativetray.
+    implementation("dev.nucleusframework:nucleus.tray:3.0.1")
 
     implementation("io.github.ahatem:qinput:0.2.0")
     // jna-platform carries the Ole32/COM helpers and the VARIANT type needed to
     // read text selection through UI Automation instead of the clipboard.
     implementation("net.java.dev.jna:jna-platform:5.19.1")
 
-    // Compose-native tray. The JDK java.awt.SystemTray works but renders an
-    // AWT popup menu that ignores the app's Material theme; this library
-    // draws the menu with Compose and drives Shell_NotifyIcon directly.
-    implementation("dev.nucleusframework:composenativetray-jvm:2.1.7")
 
     testImplementation(kotlin("test"))
 }
@@ -48,37 +49,38 @@ tasks.test {
     useJUnitPlatform()
 }
 
-compose.desktop {
-    application {
-        mainClass = "com.oulu.app.MainKt"
+nucleus.application {
+    mainClass = "com.oulu.app.MainKt"
+
+    graalvm {
+        // isEnabled defaults to false, which is why no GraalVM tasks appeared.
+        // The plugin then merges reachability metadata from five sources
+        // instead of the hand-written JSON that never covered Skiko's JNI
+        // callbacks.
+        isEnabled = true
+        imageName = "oulu"
+        // Skip PGO: it needs a profiling run and a committed .iprof file.
+        pgo { enabled = false }
+        toolchain {
+            // A GraalVM 25 is already installed; downloading another copy
+            // wastes 250 MB and the build has to wait for it.
+            autoDownload = false
+            javaLanguageVersion = 25
+        }
+    }
+
+    nativeDistributions {
+        packageName = "oulu-client"
+        packageVersion = "0.1.0"
+        description = "欧路生词本桌面客户端"
+        vendor = "oulu"
+        // Required by the Linux packagers; harmless on Windows.
+        homepage = "https://github.com/oulu/oulu-client"
+        targetFormats(
+            dev.nucleusframework.desktop.application.dsl.TargetFormat.Msi,
+            dev.nucleusframework.desktop.application.dsl.TargetFormat.Exe,
+        )
     }
 }
 
-// Skiko ships per-OS natives. `compose.desktop.currentOs` only resolves the
-// build host's variant, so a jar produced on Linux has no Windows rendering
-// backend. This configuration pulls the Windows natives in explicitly so the
-// same artifact can be launched on a Windows host.
-val windowsNatives: Configuration by configurations.creating
 
-dependencies {
-    windowsNatives("org.jetbrains.skiko:skiko-awt-runtime-windows-x64:$SKIKO_VERSION")
-}
-
-// Fat jar so the app can be launched on the Windows host (which has a JDK 21
-// but no Gradle) without a full jpackage run.
-val fatJar by tasks.registering(Jar::class) {
-    archiveClassifier.set("all")
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-    manifest { attributes["Main-Class"] = "com.oulu.app.MainKt" }
-    from(sourceSets.main.get().output)
-    dependsOn(configurations.runtimeClasspath)
-    from({
-        configurations.runtimeClasspath.get()
-            .filter { it.name.endsWith("jar") }
-            .map { zipTree(it) }
-    })
-    from({
-        windowsNatives.filter { it.name.endsWith("jar") }.map { zipTree(it) }
-    })
-    exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "META-INF/versions/9/module-info.class")
-}

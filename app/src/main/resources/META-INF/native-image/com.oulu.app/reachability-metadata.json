@@ -1,0 +1,23 @@
+{
+  "reflection": [
+    {
+      "type": {
+        "proxy": [
+          "io.github.ahatem.qinput.QInput$NativeApi"
+        ]
+      }
+    },
+    {
+      "type": "io.github.ahatem.qinput.QInput$ConfigStruct",
+      "allDeclaredFields": true,
+      "allDeclaredMethods": true,
+      "allDeclaredConstructors": true
+    },
+    {
+      "type": "io.github.ahatem.qinput.QInput$EventStruct",
+      "allDeclaredFields": true,
+      "allDeclaredMethods": true,
+      "allDeclaredConstructors": true
+    }
+  ]
+}

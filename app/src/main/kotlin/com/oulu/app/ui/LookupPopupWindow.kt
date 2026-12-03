@@ -77,6 +77,11 @@ fun LookupPopupWindow(
     // The window height follows the measured content rather than a guess based
     // on character count: CJK and Latin glyphs differ enough that an estimate
     // clipped the action row for one and left a gap for the other.
+    com.oulu.core.util.Log.info(
+        "Popup",
+        "positioning: screen=${popup.position} anchorSpec=${anchor::class.simpleName} " +
+            "density=${density.density}",
+    )
     val windowState = rememberWindowState(position = anchor, size = DpSize(CARD_WIDTH, 120.dp))
 
     var listMenuOpen by remember { mutableStateOf(false) }

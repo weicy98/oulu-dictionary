@@ -3,6 +3,7 @@ package com.oulu.app.input
 import com.oulu.core.selection.SelectionGestureTracker
 import dev.nucleusframework.globalhotkey.GlobalHotKeyManager
 import dev.nucleusframework.globalhotkey.HotKeyModifier
+import com.oulu.core.util.Log
 import io.github.ahatem.qinput.QInput
 import io.github.ahatem.qinput.QInputEvent
 import java.awt.Point
@@ -71,13 +72,19 @@ object GlobalInputBridge {
     private fun startMouseHook() {
         if (qinput != null) return
         val mask = QInput.RAW_MOUSE_BUTTONS or QInput.RAW_MOUSE_MOTION
-        qinput = runCatching {
+        // Swallowing this exception silently hid a total loss of the mouse hook:
+        // the app looked healthy while never reporting a single gesture.
+        qinput = try {
             QInput(
                 QInput.Listener { event -> handleEvent(event) },
                 EXECUTOR,
                 QInput.Config().rawMask(mask),
             ).also { it.setRawMask(mask) }
-        }.getOrNull()
+                .also { Log.info("Input", "mouse hook installed, mask=$mask") }
+        } catch (t: Throwable) {
+            Log.error("Input", "mouse hook FAILED to install", t)
+            null
+        }
     }
 
     private fun stopMouseHook() {
@@ -111,6 +118,14 @@ object GlobalInputBridge {
     }
 
     private fun handleEvent(event: QInputEvent) {
+        // Log before the filter: an event that is silently dropped here looks
+        // identical to a hook that never fired at all.
+        Log.debug(
+            "Input",
+            "event kind=${event.kind()} state=${event.state()} button=${event.button()} " +
+                "injected=${event.isInjected()} self=${event.isSelfInjected()} " +
+                "x=${event.x().toInt()} y=${event.y().toInt()}",
+        )
         val point = Point(event.x().toInt(), event.y().toInt())
 
         // Any physical press dismisses a popup, even if capture is off.
@@ -133,7 +148,12 @@ object GlobalInputBridge {
                 // A capture is worth attempting only when something can have
                 // been selected: a drag, or a double/triple click.
                 val wasDrag = gesture.onReleased(point)
-                if (captureEnabled && (wasDrag || gesture.wasMultiClick())) {
+                val multi = gesture.wasMultiClick()
+                Log.debug(
+                    "Input",
+                    "release at $point drag=$wasDrag multiClick=$multi captureEnabled=$captureEnabled",
+                )
+                if (captureEnabled && (wasDrag || multi)) {
                     onGesture?.invoke()
                 }
             }

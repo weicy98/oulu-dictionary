@@ -4,18 +4,22 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import dev.nucleusframework.composenativetray.tray.api.Tray
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import dev.nucleusframework.tray.Tray
+import dev.nucleusframework.tray.utils.IconRenderProperties
 
 /**
  * Tray icon + menu.
  *
- * Compose Multiplatform has no built-in system tray. This uses
- * `composenativetray`, which drives the native notification area
- * (`Shell_NotifyIcon` on Windows) and renders the menu with Compose, so it
- * follows the app theme instead of the AWT popup look.
+ * Compose Multiplatform has no built-in tray. `nucleus.tray` drives the native
+ * notification area (`Shell_NotifyIcon` on Windows) and builds the menu from a
+ * `TrayMenuBuilder`, so it follows the app theme instead of the AWT popup look.
  */
 @Composable
 fun AppTray(
@@ -26,9 +30,10 @@ fun AppTray(
 ) {
     Tray(
         iconContent = { TrayMark() },
+        iconRenderProperties = rememberIconProperties(),
         tooltip = "欧路生词本",
     ) {
-        Item(label = "显示主窗口") { onShowWindow() }
+        Item("显示主窗口") { onShowWindow() }
         Divider()
         CheckableItem(
             label = "划词取词",
@@ -36,7 +41,28 @@ fun AppTray(
             onToggle = { onToggleCapture(it) },
         )
         Divider()
-        Item(label = "退出") { onQuit() }
+        Item("退出") { onQuit() }
+    }
+}
+
+/**
+ * Rasterisation settings for the drawn icon.
+ *
+ * The tray samples a fixed pixel size, so the scene is rendered at 32px and
+ * scaled by the current density; without an explicit size the icon comes out
+ * blurry or clipped on high-DPI displays.
+ */
+@Composable
+private fun rememberIconProperties(): IconRenderProperties {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    return androidx.compose.runtime.remember(density) {
+        IconRenderProperties(
+            sceneWidth = 32,
+            sceneHeight = 32,
+            sceneDensity = density,
+            targetWidth = 32,
+            targetHeight = 32,
+        )
     }
 }
 
@@ -52,7 +78,7 @@ private fun TrayMark() {
             color = Color(0xFF3D6B5B),
             topLeft = Offset(inset, inset),
             size = Size(size.width - inset * 2, size.height - inset * 2),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.minDimension * 0.22f),
+            cornerRadius = CornerRadius(size.minDimension * 0.22f),
         )
         val barW = size.width * 0.34f
         val barH = size.height * 0.34f
@@ -60,7 +86,7 @@ private fun TrayMark() {
             color = Color.White,
             topLeft = Offset((size.width - barW) / 2f, (size.height - barH) / 2f),
             size = Size(barW, barH),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.minDimension * 0.06f),
+            cornerRadius = CornerRadius(size.minDimension * 0.06f),
         )
     }
 }
