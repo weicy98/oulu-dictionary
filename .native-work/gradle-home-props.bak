@@ -1,0 +1,5 @@
+systemProp.http.proxyHost=127.0.0.1
+systemProp.http.proxyPort=17779
+systemProp.https.proxyHost=127.0.0.1
+systemProp.https.proxyPort=17779
+systemProp.http.nonProxyHosts=localhost|127.0.0.1

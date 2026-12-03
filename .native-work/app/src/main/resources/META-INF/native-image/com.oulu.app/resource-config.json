@@ -1,0 +1,14 @@
+{
+  "resources": {
+    "includes": [
+      { "pattern": "\\Qskiko-windows-x64.dll\\E" },
+      { "pattern": "\\Qskiko-windows-x64.dll.sha256\\E" },
+      { "pattern": "\\Qlibskiko-windows-x64.dll\\E" },
+      { "pattern": ".*\\.ttf" },
+      { "pattern": ".*\\.otf" },
+      { "pattern": ".*\\.svg" },
+      { "pattern": "\\Qdict/ecdict.bin\\E" }
+    ]
+  },
+  "bundles": []
+}

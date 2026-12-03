@@ -1,0 +1,13 @@
+[
+  { "name": "sun.java2d.InvalidPipeException", "allDeclaredConstructors": true, "allDeclaredMethods": true },
+  { "name": "sun.java2d.NullSurfaceData", "allDeclaredConstructors": true, "allDeclaredMethods": true },
+  { "name": "sun.java2d.SurfaceData", "allDeclaredMethods": true, "allDeclaredFields": true },
+  { "name": "java.awt.Insets", "allDeclaredConstructors": true, "allDeclaredFields": true, "allDeclaredMethods": true },
+  { "name": "java.awt.Toolkit", "allDeclaredMethods": true },
+  { "name": "sun.awt.image.SunVolatileImage", "allDeclaredConstructors": true, "allDeclaredMethods": true },
+  { "name": "sun.awt.image.VolatileSurfaceManager", "allDeclaredConstructors": true, "allDeclaredMethods": true },
+  { "name": "java.awt.Component", "allDeclaredMethods": true, "allDeclaredFields": true },
+  { "name": "java.awt.event.InputEvent", "allDeclaredFields": true, "allDeclaredMethods": true },
+  { "name": "java.awt.Font", "allDeclaredConstructors": true, "allDeclaredMethods": true },
+  { "name": "java.awt.FontMetrics", "allDeclaredMethods": true }
+]
