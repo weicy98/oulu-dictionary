@@ -9,8 +9,8 @@ local.properties
 dist/
 .shots/
 
-# 本地词典（39MB，由 ecdict 数据生成，见 tauri/README.md）
-tauri/src-tauri/ecdict.bin
+# 本地词典（39MB）。tauri.conf.json 的 bundle.resources 依赖它，缺失会导致
+# 新克隆无法打包安装包，因此随仓库分发。若要减小体积可改用 GitHub Releases。
 tauri/ecdict.bin
 
 # Rust

@@ -26,22 +26,26 @@ Linux/macOS 需要替换为各自的选择读取实现（X11 PRIMARY selection /
 
 ```
 tauri/
-src/                  前端（index.html / main.js / style.css / popup.*）
-src-tauri/
-  src/
-    main.rs           应用入口、Tauri 命令、窗口与托盘
-    uia.rs            读取选中文字（UI Automation）
-    hook.rs           全局鼠标手势识别（拖选 / 双击）
-    dictionary.rs     本地词典查询（ECDICT）
-    translate.rs      在线翻译（有道 / MyMemory / dictionaryAPI）
-    eudic.rs          欧路开放 API（词本读写）
-    hotkey.rs         全局热键
-    startup.rs        开机自启动
-    settings.rs       设置持久化
-  tauri.conf.json     窗口与打包配置
-  Cargo.toml
-ecdict.bin            本地词典数据（39MB，需与 exe 同目录）
-check-frontend.py     前端静态校验（未定义函数 / 缺失元素 / Tauri v1 API）
+  src/                    前端（index.html / main.js / style.css / popup.*）
+  src-tauri/
+    src/
+      main.rs             应用入口、Tauri 命令、窗口与托盘
+      uia.rs              读取选中文字（UI Automation）
+      hook.rs             全局鼠标手势识别（拖选 / 双击）
+      dictionary.rs       本地词典查询（ECDICT，mmap 二分查找）
+      translate.rs        在线翻译（有道 / MyMemory / dictionaryAPI）
+      eudic.rs            欧路开放 API（词本读写）
+      hotkey.rs           全局热键
+      startup.rs          开机自启动
+      settings.rs         设置持久化
+    tauri.conf.json       窗口与打包配置
+    Cargo.toml
+    Cargo.lock
+    ecdict.bin            本地词典数据（39MB，作为打包资源随安装包分发）
+    capabilities/         权限声明
+    icons/                应用图标
+  scripts/                开发脚本（dev.ps1 / dev-serve.js）
+  check-frontend.py       前端静态校验（未定义函数 / 缺失元素 / Tauri v1 API）
 ```
 
 ## 构建
