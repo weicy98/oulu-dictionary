@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>欧路生词本</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div class="brand">
+      <span class="brand-mark">欧</span>
+      <span class="brand-name">生词本</span>
+    </div>
+
+    <div class="section-label">词本</div>
+    <div id="lists"></div>
+
+    <div class="sidebar-foot">
+      <button id="btn-refresh" class="ghost block">刷新列表</button>
+      <button id="btn-settings" class="ghost block">设置</button>
+    </div>
+  </aside>
+
+  <main id="content">
+    <div id="toast" class="toast hidden"></div>
+    <p id="js-error" class="js-error hidden"></p>
+
+    <section id="sign-in" class="pane">
+      <div class="pane-inner">
+        <h2>连接欧路账号</h2>
+        <p class="hint">填入开放平台授权码，即可查看和整理自己的生词。</p>
+
+        <label class="field">
+          <span>授权码</span>
+          <input id="auth" type="text" placeholder="NIS ..." autocomplete="off" spellcheck="false">
+        </label>
+
+        <div class="actions">
+          <button id="btn-connect" class="primary">登录</button>
+          <button id="open-auth" class="link">获取授权码 →</button>
+        </div>
+
+        <hr class="divider">
+
+        <label class="field">
+          <span>HTTP 代理</span>
+          <input id="proxy" type="text" placeholder="留空直连，例如 http://127.0.0.1:17779" spellcheck="false">
+        </label>
+        <p class="note">出现证书错误（UnknownIssuer）通常是没配代理，或代理未启动。</p>
+
+        <p id="signin-error" class="error hidden"></p>
+      </div>
+    </section>
+
+    <section id="words" class="pane hidden">
+      <div class="toolbar">
+        <input id="filter" placeholder="筛选单词或释义" autocomplete="off">
+        <span id="status" class="status"></span>
+      </div>
+      <ul id="word-list"></ul>
+      <p id="empty" class="empty hidden">这个词本还没有单词</p>
+    </section>
+
+    <section id="settings" class="pane hidden">
+      <div class="pane-inner">
+        <h2>设置</h2>
+
+        <div class="group">
+          <div class="group-label">取词</div>
+          <label class="row">
+            <span>拖选或双击后自动取词</span>
+            <input id="auto-capture" type="checkbox" class="switch">
+          </label>
+          <label class="row">
+            <span>浮窗显示释义</span>
+            <input id="show-translation" type="checkbox" class="switch">
+          </label>
+        </div>
+
+        <div class="group">
+          <div class="group-label">网络</div>
+          <label class="row">
+            <span>HTTP 代理</span>
+            <input id="proxy-settings" class="inline" placeholder="留空直连">
+          </label>
+          <label class="row">
+            <span>直连地址</span>
+            <input id="proxy-bypass" class="inline" placeholder="127.0.0.1,localhost">
+          </label>
+          <p class="note">逗号分隔。本地词典不需要网络，只有在线释义和词本同步会用到代理。</p>
+        </div>
+
+        <div class="group">
+          <div class="group-label">在线释义</div>
+          <label class="row">
+            <span>引擎</span>
+            <select id="provider" class="inline">
+              <option value="local">仅本地词典</option>
+              <option value="youdao">有道词典</option>
+              <option value="mymemory">MyMemory</option>
+              <option value="dictapi">英文词典</option>
+            </select>
+          </label>
+          <label class="row">
+            <span>未收录时自动翻译</span>
+            <input id="auto-translate" type="checkbox" class="switch">
+          </label>
+          <p class="note">只查询上面选定的引擎。开启此项后，本地词典查不到时会自动改用机器翻译，适合查询中文或生僻词。</p>
+        </div>
+
+        <div class="group">
+          <div class="group-label">全局热键</div>
+          <label class="row">
+            <span>启用热键</span>
+            <input id="hotkey-enabled" type="checkbox" class="switch">
+          </label>
+          <div class="row">
+            <span>组合键</span>
+            <div class="hotkey-editor">
+              <label class="mod"><input id="hotkey-ctrl" type="checkbox"><span>Ctrl</span></label>
+              <label class="mod"><input id="hotkey-shift" type="checkbox"><span>Shift</span></label>
+              <label class="mod"><input id="hotkey-alt" type="checkbox"><span>Alt</span></label>
+              <input id="hotkey-key" class="key-input" maxlength="4" placeholder="D">
+            </div>
+          </div>
+          <p class="note" id="hotkey-status">修改后点「应用热键」生效。</p>
+          <div class="row">
+            <span>应用</span>
+            <button id="btn-apply-hotkey" class="ghost bordered">应用热键</button>
+          </div>
+        </div>
+
+        <div class="group">
+          <div class="group-label">外观</div>
+          <label class="row">
+            <span>主题</span>
+            <select id="theme" class="inline">
+              <option value="system">跟随系统</option>
+              <option value="light">浅色</option>
+              <option value="dark">深色</option>
+            </select>
+          </label>
+          <label class="row">
+            <span>强调色</span>
+            <select id="accent" class="inline">
+              <option value="mono">中性灰</option>
+              <option value="green">墨绿</option>
+              <option value="blue">靛蓝</option>
+              <option value="amber">琥珀</option>
+              <option value="rose">玫红</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="group">
+          <div class="group-label">启动</div>
+          <label class="row">
+            <span>开机自启动</span>
+            <input id="launch-at-startup" type="checkbox" class="switch">
+          </label>
+          <label class="row">
+            <span>启动时显示主窗口</span>
+            <input id="show-on-startup" type="checkbox" class="switch">
+          </label>
+        </div>
+
+        <div class="group">
+          <div class="group-label">目标词本</div>
+          <div class="row">
+            <span>取词加入</span>
+            <span id="category-name" class="value">—</span>
+          </div>
+          <div class="row">
+            <span>语言</span>
+            <span id="language-label" class="value">英语</span>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button id="btn-back" class="primary">返回</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="main.js"></script>
+</body>
+</html>

@@ -4,3 +4,15 @@ build/
 *.log
 local.properties
 .worktrees/
+
+# 打包产物：体积大且可重建，不入库
+dist/
+.shots/
+
+# 本地词典（39MB，由 ecdict 数据生成，见 tauri/README.md）
+tauri/src-tauri/ecdict.bin
+tauri/ecdict.bin
+
+# Rust
+tauri/src-tauri/target/
+tauri/src-tauri/gen/

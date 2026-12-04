@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>取词</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  /* The popup is its own webview over the desktop. The card is opaque and owns
+     its corners; the document stays transparent so those corners show the
+     desktop rather than a grey box. */
+  html, body {
+    background: var(--surface);
+    overflow: hidden;
+    height: auto;
+    width: 100%;
+  }
+
+  body {
+    padding: 0;
+    margin: 0;
+    display: block;
+    /* Revealed once the first result has rendered; an empty paint is black. */
+    visibility: hidden;
+  }
+  body.is-ready { visibility: visible; }
+
+  /* The card sizes itself to its content and the host window is matched to it.
+     It used to stretch to the viewport, which turned every excess pixel into
+     blank space under a short definition. Only #body is allowed to scroll, and
+     only when the host caps the height. */
+  #popup {
+    background: var(--surface);
+    padding: 11px 13px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    box-sizing: border-box;
+    width: 100%;
+  }
+
+  #head {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+    min-width: 0;
+  }
+  #term {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -.01em;
+    word-break: break-word;
+    line-height: 1.3;
+  }
+  #phonetic {
+    font-size: 12px;
+    color: var(--ink-3);
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+
+  /* Source chips: one per provider that answered. */
+  #sources {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  #sources:empty { display: none; }
+  .chip {
+    padding: 2px 9px;
+    border-radius: 10px;
+    border: 1px solid var(--line-strong);
+    font-size: 11px;
+    color: var(--ink-2);
+    cursor: pointer;
+    background: transparent;
+    transition: border-color .12s, color .12s, background .12s;
+  }
+  .chip:hover { color: var(--ink); }
+  .chip.active {
+    border-color: var(--accent);
+    color: var(--accent-ink);
+    background: var(--accent);
+  }
+
+  /* Only this area scrolls; the header and the buttons keep their place so a
+     long definition can never push them out of the window. */
+  /* The scroller holds both the definition and the error; growing either one
+     scrolls instead of pushing the buttons down. */
+  /* A cap rather than a share of the window: with the card at its natural height
+     this is the only thing that scrolls, and it never stretches to fill a window
+     that happens to be taller. */
+  #body {
+    flex: 0 0 auto;
+    max-height: 180px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  #defs {
+    flex: 0 0 auto;
+    min-height: 0;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--ink);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    padding-right: 4px;
+  }
+  #defs.loading { color: var(--ink-3); }
+  #defs.missing { color: var(--ink-3); font-style: italic; }
+
+  #error {
+    flex: 0 0 auto;
+    font-size: 12px;
+    color: var(--danger);
+    line-height: 1.5;
+    padding: 6px 9px;
+    background: color-mix(in srgb, var(--danger) 9%, transparent);
+    border-left: 2px solid var(--danger);
+    border-radius: var(--radius-sm);
+  }
+
+
+  .actions {
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    padding-top: 2px;
+    min-height: 30px;
+  }
+  .actions button {
+    padding: 6px 12px;
+    font-size: 12px;
+    border-radius: var(--radius-sm);
+  }
+  .actions .ghost { color: var(--ink-2); }
+  .actions .ghost:hover { background: var(--surface-2); color: var(--ink); }
+
+  /* Target list picker: a small menu instead of a native select, so it can be
+     styled and stays inside the card. */
+  #target-wrap { position: relative; }
+  .split { display: inline-flex; }
+  #save-button, #target-button {
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 600;
+    font-size: 12px;
+    border: none;
+    padding: 6px 12px;
+  }
+  #save-button {
+    border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+    max-width: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #target-button.caret {
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    padding: 6px 8px;
+    border-left: 1px solid color-mix(in srgb, var(--accent-ink) 22%, transparent);
+  }
+  #save-button:hover, #target-button:hover { background: var(--accent-hover); }
+  #save-button:disabled { opacity: .6; }
+  #target-menu {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 4px);
+    min-width: 168px;
+    max-height: 190px;
+    overflow-y: auto;
+    background: var(--surface-2);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow);
+    padding: 4px;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  #target-menu button {
+    text-align: left;
+    padding: 6px 9px;
+    font-size: 12px;
+    border-radius: 5px;
+    color: var(--ink-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #target-menu button:hover { background: var(--surface); color: var(--ink); }
+  #target-menu button.current { color: var(--accent); font-weight: 600; }
+  #target-menu .none { color: var(--ink-3); font-size: 12px; padding: 6px 9px; }
+</style>
+</head>
+<body>
+<div id="popup">
+  <div id="head">
+    <span id="term"></span>
+    <span id="phonetic"></span>
+  </div>
+  <div id="sources"></div>
+  <div id="body">
+    <div id="defs"></div>
+    <div id="error" class="hidden"></div>
+  </div>
+  <div class="actions">
+    <button id="cancel" class="ghost">取消</button>
+    <span id="target-wrap">
+      <span class="split">
+        <button id="save-button">加入生词本</button>
+        <button id="target-button" class="caret" title="选择词本">▾</button>
+      </span>
+      <div id="target-menu" class="hidden"></div>
+    </span>
+  </div>
+</div>
+<script src="popup.js"></script>
+</body>
+</html>

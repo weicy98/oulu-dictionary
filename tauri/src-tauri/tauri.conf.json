@@ -1,0 +1,55 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "oulu-dictionary",
+  "version": "0.1.0",
+  "identifier": "com.oulu.dictionary",
+  "build": {
+    "frontendDist": "../src",
+    "beforeDevCommand": "",
+    "devUrl": "http://127.0.0.1:5291"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "欧路生词本",
+        "width": 900,
+        "height": 640,
+        "minWidth": 720,
+        "minHeight": 480,
+        "resizable": true,
+        "center": true
+      },
+      {
+        "label": "popup",
+        "title": "取词",
+        "url": "/popup.html",
+        "width": 360,
+        "height": 200,
+        "resizable": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visible": false,
+        "transparent": false,
+        "shadow": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "msi"
+    ],
+    "icon": [
+      "icons/icon.ico"
+    ],
+    "resources": [
+      "ecdict.bin"
+    ]
+  }
+}
