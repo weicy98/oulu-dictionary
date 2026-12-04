@@ -1,18 +1,47 @@
-.gradle/
-build/
-.tooling/
+# Rust / Cargo
+# 构建产物体积大且完全可重建
+/target/
+**/target/
+*.pdb
+
+# Tauri 生成物
+/gen/
+/src-tauri/gen/
+
+# 本地词典（39MB）随仓库分发：tauri.conf.json 的 bundle.resources 依赖它，
+# 缺失会导致新克隆无法打包安装包。若要减小体积可改用 GitHub Releases。
+# （当前已纳入版本控制，故不在此忽略）
+
+# 打包产物
+/dist/
+*.msi
+*.exe
+!icons/*.ico
+
+# 运行时文件
+oulu.log
 *.log
-local.properties
-.worktrees/
+settings.json
 
-# 打包产物：体积大且可重建，不入库
-dist/
-.shots/
+# 开发脚本输出
+*-out.txt
+*-err.txt
+dev-srv-*.txt
+srv-*.txt
 
-# 本地词典（39MB）。tauri.conf.json 的 bundle.resources 依赖它，缺失会导致
-# 新克隆无法打包安装包，因此随仓库分发。若要减小体积可改用 GitHub Releases。
-tauri/ecdict.bin
+# 系统
+.DS_Store
+Thumbs.db
+desktop.ini
 
-# Rust
-tauri/src-tauri/target/
-tauri/src-tauri/gen/
+# 编辑器
+.idea/
+.vscode/
+*.iml
+*.swp
+*~
+
+# 凭据
+.env
+.env.local
+*.secret
