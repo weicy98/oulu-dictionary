@@ -1,6 +1,6 @@
 [package]
 name = "oulu-dictionary"
-version = "0.1.0"
+version = "0.1.2"
 description = "Eudic vocabulary client with global word capture"
 edition = "2021"
 rust-version = "1.78"

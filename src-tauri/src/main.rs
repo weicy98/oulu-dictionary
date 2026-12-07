@@ -23,6 +23,7 @@ mod uia;
 
 use std::path::PathBuf;
 use std::sync::mpsc::channel;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Mutex;
 
 use serde::Serialize;
@@ -43,6 +44,12 @@ pub struct AppState {
     store: SettingsStore,
     dictionary: Mutex<Option<Dictionary>>,
     hotkey: Mutex<HotkeyService>,
+    /// Set when the user closes the popup, cleared when a new capture starts.
+    /// A capture already in flight checks this before showing its result.
+    dismissed: AtomicBool,
+    /// Height the frontend last reported for the current card, plus one.
+    /// Zero means no render has reported yet.
+    popup_height: AtomicU32,
 }
 
 #[derive(Debug, Serialize)]
@@ -454,6 +461,9 @@ fn hide_popup(app: AppHandle) {
 /// running off the bottom of the screen.
 #[tauri::command]
 fn resize_popup(app: AppHandle, height: u32) {
+    app.state::<AppState>()
+        .popup_height
+        .store(height.saturating_add(1), Ordering::SeqCst);
     if let Some(popup) = app.get_webview_window("popup") {
         // Only guards against degenerate values. The card reserves room for its
         // own footer, so a generous floor here would instead leave dead space
@@ -494,40 +504,69 @@ fn cursor_position() -> Option<(i32, i32)> {
 /// The offset keeps the card out from under the pointer, which would hide it and
 /// swallow the next click. The position is clamped to the monitor so a selection
 /// near the right or bottom edge does not push the card off screen.
+/// Height the popup reports after rendering, or None if it has not reported yet.
+fn popup_render_height(app: &AppHandle) -> Option<u32> {
+    app.state::<AppState>()
+        .popup_height
+        .load(Ordering::SeqCst)
+        .checked_sub(1)
+}
+
 fn show_popup_at(app: &AppHandle, term: &str) {
     let Some(popup) = app.get_webview_window("popup") else {
         return;
     };
+    let state = app.state::<AppState>();
     let _ = popup.set_always_on_top(true);
 
-    if let Some((x, y)) = cursor_position() {
-        let size = popup
+    // Clear the stale height so this card's size is not taken from the previous
+    // word, then let the frontend render before the window is placed.
+    state.popup_height.store(0, Ordering::SeqCst);
+    let _ = app.emit_to("popup", "selection", term.to_string());
+
+    // Wait only for the first layout of the new term, not for the lookup: a
+    // network query can take seconds, and the card must appear immediately with
+    // the word and a "查询中" line. The definition then resizes the window.
+    //
+    // Without this wait the window appeared holding the previous word at the
+    // previous height, which is the flicker that looked like a half-built card.
+    for _ in 0..30 {
+        if popup_render_height(app).is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+
+    // Use the size the frontend just reported, falling back to whatever the window
+    // currently has when it did not report in time.
+    let height = popup_render_height(app).unwrap_or_else(|| {
+        popup
             .inner_size()
-            .unwrap_or(tauri::PhysicalSize::new(300, 160));
+            .map(|s| s.height)
+            .unwrap_or(200)
+    });
+    let width = popup.inner_size().map(|s| s.width).unwrap_or(360);
+
+    if let Some((x, y)) = cursor_position() {
         let mut left = x + 14;
         let mut top = y + 20;
 
         // GetSystemMetrics avoids another dependency; SM_CXSCREEN/SM_CYSCREEN are
         // the primary monitor bounds, which is where the cursor offset puts us.
         let (screen_w, screen_h) = screen_size();
-        if left + size.width as i32 > screen_w - 8 {
-            left = (x - size.width as i32 - 14).max(8);
+        if left + width as i32 > screen_w - 8 {
+            left = (x - width as i32 - 14).max(8);
         }
-        if top + size.height as i32 > screen_h - 8 {
-            top = (y - size.height as i32 - 14).max(8);
+        if top + height as i32 > screen_h - 8 {
+            top = (y - height as i32 - 14).max(8);
         }
         let _ = popup.set_position(tauri::PhysicalPosition::new(left, top));
     }
 
     let _ = popup.show();
-    log::info!("emit selection [{term}]");
-    let _ = app.emit_to("popup", "selection", term.to_string());
-    log::info!(
-        "popup shown for [{term}] visible={:?} pos={:?}",
-        popup.is_visible(),
-        popup.outer_position()
-    );
+    log::info!("popup shown for [{term}] h={height}");
 }
+
 
 /// Primary monitor size in physical pixels.
 fn screen_size() -> (i32, i32) {
@@ -540,6 +579,10 @@ fn screen_size() -> (i32, i32) {
 ///
 /// Shared by the hotkey and the settings "test" button so both behave the same.
 fn capture_and_show(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    // A new capture supersedes any earlier dismissal.
+    state.dismissed.store(false, Ordering::SeqCst);
+
     // The popup is focusable so its buttons work, which means it can hold the
     // focused element. Reading now would inspect the popup instead of the window
     // the user selected text in, so it is hidden first.
@@ -556,7 +599,13 @@ fn capture_and_show(app: &AppHandle) {
         Some(raw) => match uia::normalize(&raw) {
             Some(term) => {
                 log::info!("captured: [{term}] (hop {:?})", result.hop);
-                show_popup_at(app, &term);
+                // The read above can take seconds. If the user clicked elsewhere
+                // meanwhile, showing now would put a dismissed card back.
+                if state.dismissed.load(Ordering::SeqCst) {
+                    log::info!("capture for [{term}] dropped: dismissed while reading");
+                } else {
+                    show_popup_at(app, &term);
+                }
             }
             None => log::info!(
                 "selection rejected as not a word: [{}]",
@@ -576,6 +625,7 @@ fn capture_and_show(app: &AppHandle) {
 /// so it never steals the caret from the source window, which also means it never
 /// receives a focus-loss event to react to.
 fn dismiss_popup_if_outside(app: &AppHandle, x: i32, y: i32) {
+    let state = app.state::<AppState>();
     let Some(popup) = app.get_webview_window("popup") else {
         return;
     };
@@ -591,6 +641,9 @@ fn dismiss_popup_if_outside(app: &AppHandle, x: i32, y: i32) {
         _ => false,
     };
     if !inside {
+        // Record that the user dismissed this card, so a query that finishes
+        // later does not put it back on screen.
+        state.dismissed.store(true, Ordering::SeqCst);
         let _ = popup.hide();
     }
 }
@@ -628,6 +681,8 @@ fn main() {
             store,
             dictionary: Mutex::new(None),
             hotkey: Mutex::new(HotkeyService::new()),
+            dismissed: AtomicBool::new(false),
+            popup_height: AtomicU32::new(0),
         })
         .invoke_handler(tauri::generate_handler![
             load_settings,

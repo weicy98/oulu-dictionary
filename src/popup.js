@@ -365,6 +365,15 @@ listen("selection", (event) => {
   $("term").textContent = current;
   $("target-menu").classList.add("hidden");
   if (!current) return;
+
+  // Report a height for the new term immediately, before the lookup resolves.
+  // The host waits for this number to place the window, and a network query can
+  // take seconds, so waiting for the definition would stall the popup.
+  $("defs").textContent = "查询中…";
+  $("phonetic").textContent = "";
+  $("sources").innerHTML = "";
+  fitWindow();
+
   load(current).catch((e) => {
     setDefinitions("查询失败", "missing");
     showError(e.message || e);
